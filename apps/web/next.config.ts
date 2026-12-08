@@ -1,7 +1,7 @@
 import type { NextConfig } from "next";
 
 // Server-side proxy target for /api/v1. Local dev uses 127.0.0.1:8000. On Fly, set API_INTERNAL_URL
-// to the API app's private address (http://surchargesnap-api.internal:8080). It is read at build time.
+// to the API app's private address (http://surchargesnap.internal:8080). It is read at build time.
 const apiTarget = process.env.API_INTERNAL_URL ?? "http://127.0.0.1:8000";
 
 const nextConfig: NextConfig = {
