@@ -189,7 +189,12 @@ fly apps create surchargesnap-web
 fly deploy --config fly.toml
 ```
 
-The web image reads `API_INTERNAL_URL` at build time. The default in `fly.toml` is `http://surchargesnap.internal:8080`, which works when both apps are in the same organization.
+The web image reads `API_INTERNAL_URL` at build time, so changing it means redeploying the web app. `apps/web/fly.toml` points it at the API's **public** URL (`https://surchargesnap.fly.dev`), not at `http://surchargesnap.internal:8080`. Two things make the private path fail today:
+
+- `surchargesnap.internal` resolves to the machine's IPv6 address, but uvicorn runs with `--host 0.0.0.0`, which binds IPv4 only. A direct 6PN connection is refused (`ECONNREFUSED`).
+- A trial organization stops idle machines after 5 minutes. Fly's edge proxy wakes one on a public request; a private 6PN connection does not wake anything, so the call fails (`ENOTFOUND`, then `ECONNREFUSED` once the machine starts).
+
+The public URL goes edge → machine, so a sleeping API still wakes. To move to the private path later, add a payment method so machines stay up, restart uvicorn with `--host ::` in `apps/api/Dockerfile`, and set `API_INTERNAL_URL` back to `http://surchargesnap.internal:8080`.
 
 **Known gap before the web app serves real merchants:** the browser does not send `X-Tenant-Key`, so in production the proxied `/api/v1` calls return 401 or 503. Add a server-side proxy that attaches the tenant key, and never put the key in the browser bundle. This is blocker A3 in the build plan.
 

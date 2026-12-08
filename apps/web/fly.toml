@@ -6,8 +6,19 @@ primary_region = "jnb"
   dockerfile = "Dockerfile"
 
   [build.args]
-    # Private address of the API app inside the same Fly organization. The web server proxies /api/v1 here.
-    API_INTERNAL_URL = "http://surchargesnap.internal:8080"
+    # Address the Next server proxies /api/v1 to. Read at BUILD time: changing it needs a redeploy.
+    #
+    # The public URL is used because Fly's private `<app>.internal` path needs two things this
+    # deployment does not have yet:
+    #   1. the API listening on IPv6 (uvicorn's 0.0.0.0 binds IPv4 only, so a direct 6PN connect
+    #      to the machine's IPv6 address is refused), and
+    #   2. the API machine actually running: a trial org stops idle machines after 5 minutes, and
+    #      only Fly's edge proxy can wake one. Public requests do; private 6PN connections do not.
+    #
+    # Through the public URL the request goes edge -> API machine, so a sleeping API still wakes.
+    # Switch to "http://surchargesnap.internal:8080" after adding a payment method (machines stay
+    # up) and starting uvicorn with "--host ::" in apps/api/Dockerfile.
+    API_INTERNAL_URL = "https://surchargesnap.fly.dev"
 
 [env]
   NEXT_TELEMETRY_DISABLED = "1"
