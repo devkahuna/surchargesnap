@@ -18,7 +18,7 @@ primary_region = "jnb"
     # Through the public URL the request goes edge -> API machine, so a sleeping API still wakes.
     # Switch to "http://surchargesnap.internal:8080" after adding a payment method (machines stay
     # up) and starting uvicorn with "--host ::" in apps/api/Dockerfile.
-    API_INTERNAL_URL = "https://surchargesnap.fly.dev"
+    API_INTERNAL_URL = "https://api.surchargesnap.xyz"
 
 [env]
   NEXT_TELEMETRY_DISABLED = "1"

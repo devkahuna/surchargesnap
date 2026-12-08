@@ -16,7 +16,7 @@ primary_region = "jnb"        # Johannesburg, the closest Fly region to Ilorin. 
   APP_ENV = "production"
   API_PORT = "8080"
   # Public base for the OAuth callback. Set it to this app's public URL.
-  TRUTH_REDIRECT_BASE = "https://surchargesnap.fly.dev/api/v1"
+  TRUTH_REDIRECT_BASE = "https://api.surchargesnap.xyz/api/v1"
   LLM_MODEL = "deepseek:deepseek-flash"
   LLM_FALLBACK_MODEL = "openai:gpt-6-luna"
 

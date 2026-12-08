@@ -60,6 +60,8 @@ export function TriageWorkspace({ items, summary, approvedIds, onToggleApprove, 
 
   const expiring = useMemo(() => items.filter(isExpiring), [items]);
   const expiringVendors = useMemo(() => Array.from(new Set(expiring.map((d) => d.carrier_record.vendor))), [expiring]);
+  // Carriers that actually appear in this tenant's ledger, rather than a fixed list.
+  const carriers = useMemo(() => Array.from(new Set(items.map((d) => d.carrier_record.vendor))), [items]);
   const soonestDays = expiring.length
     ? Math.min(...expiring.map((d) => d.carrier_record.days_until_dispute_cutoff))
     : null;
@@ -141,19 +143,24 @@ export function TriageWorkspace({ items, summary, approvedIds, onToggleApprove, 
             {formatCentsUSD(summary?.recoverable_pipeline_cents ?? 0)}
           </div>
           <div className="text-[12.5px] text-[#D5EEE5] mt-3">
-            Confidence ≥ 0.90 backed by WMS truth · {formatCentsUSD(itemizedCents)} itemized below
+            {itemized.length > 0
+              ? `${formatCentsUSD(itemizedCents)} itemized below · ${autoItemized.length} auto-eligible`
+              : "No itemized claims yet. Upload carrier files to start an audit."}
           </div>
         </div>
 
         <div className="grid grid-cols-2 gap-3 lg:contents">
         <div className="kpi-lift rounded-[12px] bg-white border border-[#E2DFD6] p-4 flex flex-col justify-between">
           <div className="tabular-ledger text-[10.5px] uppercase tracking-[0.06em] font-semibold text-[#525860]">
-            Spend audited · Week 48
+            Spend audited
           </div>
           <div className="tabular-ledger text-[18px] sm:text-[22px] font-semibold text-[#11161C] mt-2">
             {formatCentsUSD(summary?.total_spend_audited_cents ?? 0)}
           </div>
-          <div className="text-[11.5px] sm:text-[12px] text-[#525860] mt-1">UPS, FedEx and ShipBob 3PL · Nov 16–29</div>
+          <div className="text-[11.5px] sm:text-[12px] text-[#525860] mt-1">
+            {summary?.audit_period_label ?? "No audit period yet"}
+            {carriers.length > 0 ? ` · ${carriers.join(", ")}` : ""}
+          </div>
         </div>
 
         <div className="kpi-lift rounded-[12px] bg-white border border-[#E2DFD6] p-4 flex flex-col justify-between">
@@ -164,7 +171,7 @@ export function TriageWorkspace({ items, summary, approvedIds, onToggleApprove, 
             {formatCentsUSD(summary?.preventable_monthly_bleed_cents ?? 0)}
             <span className="text-[13px] font-normal text-[#525860]">/mo</span>
           </div>
-          <div className="text-[11.5px] sm:text-[12px] text-[#525860] mt-1">Carton C4 crosses the 10,368 cu in cliff</div>
+          <div className="text-[11.5px] sm:text-[12px] text-[#525860] mt-1">Modeled from the 2026 cubic-cliff reprice · not measured</div>
         </div>
         </div>
       </div>

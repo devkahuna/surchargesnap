@@ -21,8 +21,16 @@ const jetbrains = JetBrains_Mono({
 });
 
 export const metadata: Metadata = {
+  metadataBase: new URL("https://surchargesnap.xyz"),
   title: "SurchargeSnap — Forensic Carrier & 3PL Audit OS",
   description: "Audit every inch. Keep every point. AI-Native Carrier & 3PL Margin Protection for Mid-Market E-Commerce.",
+  openGraph: {
+    title: "SurchargeSnap — Forensic Carrier & 3PL Audit OS",
+    description: "Audit every inch. Keep every point. AI-Native Carrier & 3PL Margin Protection for Mid-Market E-Commerce.",
+    url: "https://surchargesnap.xyz",
+    siteName: "SurchargeSnap",
+    type: "website",
+  },
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

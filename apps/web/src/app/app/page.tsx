@@ -1,12 +1,9 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import {
   Menu,
   CheckCircle2,
-  FileUp,
-  Sparkles,
-  Terminal,
 } from "lucide-react";
 import { Sidebar, type ActiveWorkspace } from "@/components/layout/Sidebar";
 import { TriageWorkspace, type FilingScope } from "@/components/audit/TriageWorkspace";
@@ -15,71 +12,12 @@ import { IngestPanel, INGEST_CHANGED, type IngestStatus } from "@/components/ing
 import type { AuditDiscrepancy, LedgerSummary } from "@/lib/types";
 import { formatCentsUSD } from "@/lib/format";
 
-const BUILD_STEPS = [
-  {
-    step: "Step 01",
-    title: "Monorepo Scaffold, Brand Design System & 2026 Decimal Tariff Core",
-    status: "COMPLETED",
-    detail:
-      "FastAPI + Polars + exact-cent Decimal engine (AUD-01..10), Next.js 15 Waybill/Spruce UI, Split-Screen Forensic Proof & Live Cubic Simulator.",
-  },
-  {
-    step: "Step 02",
-    title: "Multi-Carrier Ingestion & Self-Healing AI Schema Mapper",
-    status: "NEXT UP",
-    detail:
-      "UPS 250-col CSV, FedEx FBO CSV, EDI 210 & 3PL .xlsx parsers + PydanticAI Schema Mapper caching Polars JSON DSLs + 180-day tracking stitcher.",
-  },
-  {
-    step: "Step 03",
-    title: "Shopify & ShipStation Ground Truth Sync + CASS/RDI Classifier",
-    status: "PLANNED",
-    detail:
-      "OAuth connectors (+ CSV drop fallback) pulling WMS carton dims, NTEP scale weights, cancelled orders & USPS CASS/Commercial RDI truth.",
-  },
-  {
-    step: "Step 04",
-    title: "WeasyPrint Executive Audit PDF & Dispute XLSX Pack (First Revenue Gate)",
-    status: "PLANNED",
-    detail:
-      "90-day DuckDB SKU scan histograms + AI Tariff Evidence Writer + 1-click PDF/XLSX outbound audit generator to sign Customers #1–#5.",
-  },
-  {
-    step: "Step 05",
-    title: "3PL Warehouse Reconciliation & Multimodal PDF Contract Vault",
-    status: "PLANNED",
-    detail:
-      "Vision PDF Contract Compiler with bounding-box split-screen review UI; AUD-07..09 contract tier & 3PL pick/pack/receiving verification.",
-  },
-  {
-    step: "Step 06",
-    title: "Autonomous Playwright Portal Filer & Credit Memo Reconciler",
-    status: "PLANNED",
-    detail:
-      "Sandboxed UPS Billing Center & FedEx Billing Online workers with Vision DOM self-healing + closed-loop Credit Memo matching.",
-  },
-  {
-    step: "Step 07",
-    title: "Closed-Loop Shopify Address Write-Back & Text-to-DuckDB Copilot",
-    status: "PLANNED",
-    detail:
-      "1-click customer address correction sync to Shopify + streaming SSE natural-language logistics SQL copilot.",
-  },
-  {
-    step: "Step 08",
-    title: "PostgreSQL RLS, KMS Vault, Stripe Hybrid Billing & CFO Partner Portal",
-    status: "PLANNED",
-    detail:
-      "Multi-tenant security hardening, automated SaaS + verified-credit metered billing, and multi-brand Fractional CFO console.",
-  },
-];
-
 export default function HomePage() {
   const [workspace, setWorkspace] = useState<ActiveWorkspace>("triage");
   const [navOpen, setNavOpen] = useState(false);
   useEffect(() => {
     const requested = new URLSearchParams(window.location.search).get("workspace");
-    if (requested === "triage" || requested === "cubic_lab" || requested === "ingest" || requested === "roadmap") {
+    if (requested === "triage" || requested === "cubic_lab" || requested === "ingest") {
       setWorkspace(requested);
     }
   }, []);
@@ -116,14 +54,9 @@ export default function HomePage() {
       : "text-[#136C34]";
   const [summary, setSummary] = useState<LedgerSummary | null>(null);
   const [items, setItems] = useState<AuditDiscrepancy[]>([]);
-  // Checked claims. Held (packaging_lab) claims are never in this map as checked.
-  const [approvedIds, setApprovedIds] = useState<Record<string, boolean>>({
-    "DSC-2026-0891": true,
-    "DSC-2026-0892": true,
-    "DSC-2026-0893": true,
-    "DSC-2026-0894": true,
-    "DSC-2026-0895": true,
-  });
+  // Checked claims. Nothing is pre-checked: filing requires a human to pick each claim.
+  // Held (packaging_lab) claims are never in this map as checked.
+  const [approvedIds, setApprovedIds] = useState<Record<string, boolean>>({});
   const [banner, setBanner] = useState<{ tone: "ok" | "warn" | "error"; text: string } | null>(null);
   const [filingPending, setFilingPending] = useState(false);
   useEffect(() => {
@@ -178,6 +111,18 @@ export default function HomePage() {
     }
   };
 
+  const workspaceTitle =
+    workspace === "triage"
+      ? "Forensic triage"
+      : workspace === "cubic_lab"
+      ? "2026 Cubic Cliff & Packaging Prevention Lab"
+      : "Polars Multi-Carrier CSV Header Invariant Verifier";
+
+  const contextParts = [
+    summary?.tenant_name,
+    summary?.audit_period_label,
+  ].filter(Boolean) as string[];
+
   return (
     <div className="flex min-h-screen bg-[#F7F6F2]">
       {navOpen && (
@@ -190,7 +135,7 @@ export default function HomePage() {
           setWorkspace(w);
           setNavOpen(false);
         }}
-        readyCount={summary?.auto_dispute_ready_count ?? 118}
+        readyCount={summary?.auto_dispute_ready_count ?? 0}
       />
 
       <main className="flex-1 min-w-0 p-4 sm:p-6 lg:p-8 max-w-[1360px]">
@@ -203,22 +148,19 @@ export default function HomePage() {
             <Menu size={18} strokeWidth={1.75} />
           </button>
           <span className="tabular-ledger text-[11px] font-semibold uppercase tracking-[0.08em] text-[#0B4F3F]">
-            SurchargeSnap · {workspace === "triage" ? "Triage" : workspace === "cubic_lab" ? "Cubic Lab" : workspace === "ingest" ? "Ingest" : "Roadmap"}
+            SurchargeSnap ·{" "}
+            {workspace === "triage" ? "Triage" : workspace === "cubic_lab" ? "Cubic Lab" : "Ingest"}
           </span>
         </div>
         {/* Top Workspace Header */}
         <header className="flex flex-wrap items-center justify-between gap-4 pb-4 mb-5 border-b border-[#C5C2B8]">
           <div>
             <div className="tabular-ledger text-[11px] font-semibold uppercase tracking-[0.08em] text-[#525860]">
-              {summary?.tenant_name ?? "Hearth & Cast Cookware Co."} ·{" "}
-              {summary?.audit_period_label ?? "Week 48 · Nov 2026"} ·{" "}
+              {contextParts.length > 0 && <>{contextParts.join(" · ")} · </>}
               <span className={ingestTone}>{workspace === "triage" ? ingestCompact : ingestLabel}</span>
             </div>
             <h1 className="font-display text-[24px] sm:text-[30px] leading-[1.1] font-extrabold tracking-[-0.02em] text-[#11161C] mt-1">
-              {workspace === "triage" && "Forensic triage"}
-              {workspace === "cubic_lab" && "2026 Cubic Cliff & Packaging Prevention Lab"}
-              {workspace === "ingest" && "Polars Multi-Carrier CSV Header Invariant Verifier"}
-              {workspace === "roadmap" && "End-to-End Startup & Engineering Build Roadmap"}
+              {workspaceTitle}
             </h1>
           </div>
 
@@ -258,44 +200,6 @@ export default function HomePage() {
 
         {/* ==================== WORKSPACE 3: CSV INVARIANT VERIFIER ==================== */}
         {workspace === "ingest" && <IngestPanel />}
-
-        {workspace === "roadmap" && (
-          <div className="space-y-3">
-            {BUILD_STEPS.map((s) => (
-              <div
-                key={s.step}
-                className={`bg-white border rounded-[12px] p-4 flex flex-wrap items-start justify-between gap-4 ${
-                  s.status === "COMPLETED"
-                    ? "border-[#0B4F3F] border-l-[4px]"
-                    : s.status === "NEXT UP"
-                    ? "border-[#C9331A] border-l-[4px]"
-                    : "border-[#C5C2B8]"
-                }`}
-              >
-                <div className="max-w-3xl">
-                  <div className="flex items-center gap-2.5">
-                    <span className="tabular-ledger text-[11.5px] font-bold px-2 py-0.5 rounded-[3px] bg-[#11161C] text-[#F7F6F2]">
-                      {s.step}
-                    </span>
-                    <h3 className="text-[15px] font-bold text-[#11161C]">{s.title}</h3>
-                  </div>
-                  <p className="text-[13px] text-[#525860] mt-1.5">{s.detail}</p>
-                </div>
-                <span
-                  className={`tabular-ledger text-[11px] font-semibold px-2.5 py-1 rounded-[3px] ${
-                    s.status === "COMPLETED"
-                      ? "bg-[#DCFCE7] text-[#136C34]"
-                      : s.status === "NEXT UP"
-                      ? "bg-[#FEE2E2] text-[#C9331A]"
-                      : "bg-[#EAE8E1] text-[#525860]"
-                  }`}
-                >
-                  {s.status}
-                </span>
-              </div>
-            ))}
-          </div>
-        )}
               </div>
       </main>
     </div>

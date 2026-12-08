@@ -198,7 +198,50 @@ The public URL goes edge → machine, so a sleeping API still wakes. To move to 
 
 **Known gap before the web app serves real merchants:** the browser does not send `X-Tenant-Key`, so in production the proxied `/api/v1` calls return 401 or 503. Add a server-side proxy that attaches the tenant key, and never put the key in the browser bundle. This is blocker A3 in the build plan.
 
-### 5. Things to know
+### 5. Custom domain
+
+Two Fly apps cannot share a hostname. The recommended split is the web app on the apex and the API on a subdomain:
+
+| Hostname | App | Why |
+|---|---|---|
+| `surchargesnap.xyz` and `www.surchargesnap.xyz` | `surchargesnap-web` | what merchants open |
+| `api.surchargesnap.xyz` | `surchargesnap` | OAuth callbacks and any direct API client |
+
+If you only want one certificate, point the domain at the web app alone: it proxies `/api/v1` server-side, so the product works and the API can stay on `surchargesnap.fly.dev`.
+
+**In Fly**, per app (the CLI prints the exact records for *your* domain, so read its output):
+
+```bash
+fly ips list -a surchargesnap-web        # note the dedicated IPv4 and the IPv6
+fly certs add surchargesnap.xyz -a surchargesnap-web
+fly certs add www.surchargesnap.xyz -a surchargesnap-web
+fly certs show surchargesnap.xyz -a surchargesnap-web   # prints the DNS records to create
+```
+
+New apps get dedicated IPv4 and IPv6 addresses; if `fly ips list` is empty, allocate them (`fly ips allocate-v6 -a <app>`, `fly ips allocate-v4 --dedicated -a <app>`). Dedicated IPv4 addresses are billed monthly, IPv6 and certificates are free — delete addresses you are not using.
+
+**At the registrar** (Spaceship: Domain → Nameservers/Advanced DNS):
+
+1. Delete the parking/launchpad records Spaceship created (usually an `A @` to a parking IP and a `CNAME www`).
+2. Add what `fly certs show` lists. Typically:
+   - `A  @` → the web app's dedicated IPv4
+   - `AAAA  @` → the web app's IPv6
+   - `CNAME  www` → `surchargesnap-web.fly.dev`
+   - `CNAME  _acme-challenge` → the value Fly prints (Let's Encrypt validation)
+3. Repeat for `api` with the API app's addresses, then watch the certificate go `Issued`:
+
+```bash
+fly certs list -a surchargesnap-web
+```
+
+**Then update the two places that carry a hostname:**
+
+- API: set `TRUTH_REDIRECT_BASE = "https://api.surchargesnap.xyz/api/v1"` in the root `fly.toml`, `fly deploy`.
+- Web: set `[build.args] API_INTERNAL_URL = "https://api.surchargesnap.xyz"` in `apps/web/fly.toml` and `fly deploy` from `apps/web`. It is a build arg, so a rebuild is required.
+
+Do not use a proxying DNS service in front of Fly for these records; keep them DNS-only so Fly terminates TLS and sees the client address.
+
+### 6. Things to know
 
 - **Volume size.** Start at 3 GB. Watch usage with `fly volumes list`, and extend it before it fills.
 - **Volume ownership.** Fly mounts volumes as root. The container entrypoint chowns the mount before dropping to `app`, so do not add a `USER` line back to the Dockerfile without replacing that mechanism.
