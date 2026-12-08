@@ -1,0 +1,6 @@
+Invoice Number,Invoice Date,Tracking Number,Charge Category,Charge Description,Billed Weight,Scanned Dims,Net Amount
+ULN-0563196946,2026-11-23,1Z999AA10192837465,FRT,Ground Commercial Zone 5,19,18.0x14.0x10.0,14.80
+ULN-0563196946,2026-11-23,1Z999AA10192837465,ADJ,Shipping Charge Correction DIM + AHS Cubic (>10368 cu in),79,35.2x18.1x16.0,53.50
+FDX-9920481-W47,2026-11-20,778492019384,FRT,FedEx Ground Zone 6,9,16.0x13.0x5.0,12.15
+FDX-9920481-W47,2026-11-20,778492019384,ACC,Address Correction 2026 Tariff,9,16.0x13.0x5.0,25.50
+ULN-0563196946,2026-11-23,1Z999AA10192841102,ACC,Residential Surcharge + Resi DAS,10,17.0x11.0x7.0,23.95

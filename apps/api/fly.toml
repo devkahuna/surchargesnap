@@ -1,0 +1,47 @@
+# Fly.io config for the SurchargeSnap API.
+# Build from the repo root (see the header of apps/api/Dockerfile).
+app = "surchargesnap-api"
+primary_region = "jnb"        # Johannesburg, the closest Fly region to Ilorin. Change it if you prefer another.
+
+# Deploy from the repo root with --dockerfile apps/api/Dockerfile (see README).
+
+[env]
+  APP_ENV = "production"
+  API_PORT = "8080"
+  # Public base for the OAuth callback. Set it to this app's public URL.
+  TRUTH_REDIRECT_BASE = "https://surchargesnap-api.fly.dev/api/v1"
+  LLM_MODEL = "deepseek:deepseek-flash"
+  LLM_FALLBACK_MODEL = "openai:gpt-6-luna"
+
+# Secrets, set with `fly secrets set` and never in this file:
+#   TENANT_API_KEYS    key:tenant pairs, comma-separated (required in production)
+#   LOCAL_DATA_KEY     Fernet key for encryption at rest (required in production)
+#   DEEPSEEK_API_KEY   primary model key (optional; blank keeps the mapper offline)
+#   OPENAI_API_KEY     backup model key (optional)
+#   SHOPIFY_CLIENT_ID, SHOPIFY_CLIENT_SECRET, SHOPIFY_SHOP_DOMAIN (optional; blank = mock mode)
+
+[deploy]
+  strategy = "immediate"      # a volume attaches to one machine, so no rolling overlap
+
+[[mounts]]
+  source = "surchargesnap_data"
+  destination = "/app/data/warehouse"
+
+[http_service]
+  internal_port = 8080
+  force_https = true
+  auto_stop_machines = false  # keep the one machine running. Parquet and tenant files live on its volume.
+  auto_start_machines = true
+  min_machines_running = 1
+  processes = ["app"]
+
+  [[http_service.checks]]
+    grace_period = "20s"
+    interval = "30s"
+    timeout = "5s"
+    method = "GET"
+    path = "/api/v1/health"
+
+[[vm]]
+  size = "shared-cpu-1x"
+  memory = "1gb"             # WeasyPrint and Polars need headroom above the 256 MB default

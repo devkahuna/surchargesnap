@@ -1,0 +1,5 @@
+Express or Ground Tracking ID,Invoice Number,Invoice Date,Charge Category,Charge Description,Billed Weight,Net Charge Amount
+778492019384,FDX-9920481-W47,2026-11-20,FRT,FedEx Ground Zone 6,9,12.15
+778492019384,FDX-9920481-W47,2026-11-20,ACC,Address Correction 2026 Tariff,9,25.50
+778492024910,FDX-9920481-W47,2026-11-20,FRT,FedEx Ground Zone 5,12,16.10
+,FDX-9920481-W47,2026-11-20,TOTAL,Invoice summary,,53.75

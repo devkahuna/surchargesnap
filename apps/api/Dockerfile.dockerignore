@@ -1,0 +1,10 @@
+# Applies only to apps/api/Dockerfile (BuildKit reads <Dockerfile>.dockerignore).
+**
+!apps/api/requirements.txt
+!apps/api/app/
+!data/samples/
+**/__pycache__
+**/*.pyc
+**/*.egg-info
+apps/api/tests
+apps/api/.venv

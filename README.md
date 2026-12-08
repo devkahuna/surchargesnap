@@ -1,0 +1,210 @@
+# SurchargeSnap
+
+Carrier and 3PL invoice audit for mid-market e-commerce merchants. It ingests carrier and 3PL invoices, checks each charge against the tariff and the merchant's contracts, and prepares evidence-backed claims. A person confirms each claim before anything is filed.
+
+> **Status: pre-launch.** The audit engine runs on uploaded files for two rules (AUD-07 and AUD-09). Most other rules still depend on a hardcoded reference ledger. Shopify and carrier filing run in mock mode. See [What works today](#what-works-today) and [docs/next-build-plan.md](docs/next-build-plan.md).
+
+## Repository layout
+
+```text
+surchargesnap/
+├── apps/
+│   ├── api/                  FastAPI service (Python 3.12+; tested on 3.13)
+│   │   ├── app/
+│   │   │   ├── ai/           Schema mapper (DeepSeek primary, OpenAI backup) and evidence drafting
+│   │   │   ├── api/v1/       REST routes, mounted under /api/v1
+│   │   │   ├── audit/        Audit run over ingested charge lines
+│   │   │   ├── billing/      Verified-credit metering (mock Stripe meter)
+│   │   │   ├── contracts/    Contract vault: encrypted PDFs, compiled terms, confirmation
+│   │   │   ├── core/         Settings, tenancy, encryption, integer-cent money and 2026 DIM math
+│   │   │   ├── engine/       Reference ledger (demo fixture) and cubic-cliff simulator
+│   │   │   ├── filing/       Filing queue and portal adapters (mock only)
+│   │   │   ├── ingest/       Parsers, schema mapping, stitching, Parquet store
+│   │   │   ├── recon/        AUD-07 and AUD-09 rules, 3PL reconciliation
+│   │   │   ├── reports/      Audit-pack PDF, dispute workbook, histograms
+│   │   │   ├── truth/        Ground-truth connectors: Shopify and ShipStation (mock mode)
+│   │   │   └── writeback/    Address write-back log (encrypted, gated)
+│   │   ├── tests/            Pytest suite
+│   │   ├── requirements.txt  Pinned dependencies used by the Docker image
+│   │   ├── Dockerfile        Production image
+│   │   └── fly.toml          Fly.io app config for the API
+│   └── web/                  Next.js 15 (App Router, TypeScript, Tailwind v4)
+│       ├── src/app/          Landing page and the /app audit workspace
+│       ├── Dockerfile        Production image (Next.js standalone output)
+│       └── fly.toml          Fly.io app config for the web app
+├── data/
+│   └── samples/              Sample carrier, FedEx, and 3PL files used for ingestion tests
+├── docs/                     Step status reports, investor deck source, next-build plan
+├── .env.example              Every environment variable, with safe defaults
+├── Makefile                  Common developer commands
+└── README.md
+```
+
+## Requirements
+
+- Python 3.12 or newer
+- Node.js 20 or newer, with npm
+- WeasyPrint's system libraries (Pango and HarfBuzz). On Debian or Ubuntu: `sudo apt-get install libpango-1.0-0 libpangoft2-1.0-0 libharfbuzz0b libharfbuzz-subset0 libfontconfig1`
+
+## Quick start (local)
+
+```bash
+# 1. Configuration. Leave the keys blank to run offline in development.
+cp .env.example .env
+
+# 2. API: create a virtualenv, install, and run on port 8000
+cd apps/api
+python3 -m venv .venv && . .venv/bin/activate
+pip install -r requirements.txt
+cd ../..
+make api                      # http://localhost:8000/docs
+
+# 3. Web app, in a second terminal (port 3000). It proxies /api/v1 to the API.
+cd apps/web && npm ci && cd ../..
+make web                      # http://localhost:3000
+
+# 4. Tests
+make test                     # with the API virtualenv active (uses pytest from PATH)
+```
+
+The API and web app run in development mode by default. Development mode uses a built-in dev tenant and a local dev encryption key in `~/.config/surchargesnap/`. Production mode uses neither (see [Security](#security)).
+
+## Configuration
+
+Every variable is listed in `.env.example`. The API reads the root `.env` from any working directory. The most important ones:
+
+| Variable | Purpose | Default |
+|---|---|---|
+| `APP_ENV` | `development` or `production`. Production requires tenant keys and `LOCAL_DATA_KEY`. | `development` |
+| `TENANT_API_KEYS` | `key:tenant` pairs, comma-separated. Every request needs `X-Tenant-Key`. | blank |
+| `LOCAL_DATA_KEY` | Fernet key for encryption at rest. Generate one with the command in `.env.example`. | blank |
+| `LLM_MODEL` | Primary AI model, `provider:model`. | `deepseek:deepseek-flash` |
+| `LLM_FALLBACK_MODEL` | Backup model, used only if the primary call fails. | `openai:gpt-6-luna` |
+| `DEEPSEEK_API_KEY`, `OPENAI_API_KEY` | Provider keys. A blank key keeps that model offline. | blank |
+| `VERIFIED_CREDIT_FEE_BPS` | Metered fee in basis points. `0` means nothing is metered. | `0` |
+| `SHOPIFY_*`, `SHIPSTATION_*` | OMS and WMS connectors. Blank credentials mean mock mode. | blank |
+
+### AI providers
+
+The schema mapper turns unfamiliar carrier and 3PL layouts into validated field mappings. Known layouts never call a model. The primary model runs first, and the backup runs only if the primary call fails. If neither key is set, unknown layouts are held for review. Keys are read only from the environment, and error messages name only the provider and the exception type.
+
+## What works today
+
+| Area | State |
+|---|---|
+| Ingestion of UPS, FedEx, EDI 210, generic CSV, and 3PL XLSX files | Works. Parsed to canonical charge lines in integer cents. |
+| Audit run (`GET /api/v1/audit/run`) | AUD-07 (dim divisor) and AUD-09 (3PL pick, pack, receiving) run on uploaded data with a confirmed contract. AUD-01 to AUD-05 and AUD-08 are listed as blocked, with the input each one needs. |
+| Triage, executive PDF, and dispute workbook | Use the hardcoded reference ledger (`engine/sample_ledger.py`). The figures are demo fixtures, not computed results. |
+| Contract vault | Works. Encrypted PDFs, compiled terms, and a human confirmation step. |
+| Filing | Mock portals only. Each filing needs explicit confirmation (`confirmed: true`). Held claims are never filed. |
+| Shopify and ShipStation | Mock mode. Real OAuth needs credentials and a development store. |
+| Tenancy | Per-tenant contracts, filings, write-backs, and billing. Charge lines and the truth store are still shared. |
+| Billing | Mock Stripe meter. Nothing is metered until `VERIFIED_CREDIT_FEE_BPS` is set. |
+
+Per-tenant partitioning of charge lines, login, and a live Shopify connection are the next blockers. [docs/next-build-plan.md](docs/next-build-plan.md) has the full list.
+
+## API overview
+
+Interactive docs are at `/docs` on the running API. The main routes, all under `/api/v1`:
+
+| Group | Routes |
+|---|---|
+| System | `GET /health` |
+| Ingestion | `POST /ingest/files`, `GET /ingest/status`, `GET /ingest/shipments`, `GET /ingest/ledger`, `DELETE /ingest/store` |
+| Audit | `GET /audit/run`, `GET /audit/summary`, `GET /audit/discrepancies` |
+| Ground truth | `GET /truth/connections`, `POST /truth/csv`, `GET /truth/records`, `POST /truth/sync/{provider}` |
+| 3PL and contracts | `GET /recon/3pl`, `GET/POST /contracts`, `POST /contracts/{id}/confirm` |
+| Filing | `GET/POST /filings`, `POST /filings/{claim_id}/submit`, `POST /credit-memos/reconcile` |
+| Write-back | `POST /writeback/address/propose`, `POST /writeback/address/apply` |
+| Reports | `GET /reports/audit-pack.pdf`, `GET /reports/disputes.xlsx`, `GET /reports/histograms` |
+| Other | `GET /copilot/ask`, `GET /portal/summary`, `POST /billing/meter`, `POST /tools/simulate-cubic-cliff` |
+
+## Tests
+
+```bash
+cd apps/api && pytest -q
+```
+
+The suite runs offline. It uses a temporary tenant root and a temporary dev key. It stubs the AI models with PydanticAI's `TestModel` and `FunctionModel`, so no test calls a live provider or a live carrier.
+
+## Deploying to Fly.io
+
+The API and the web app deploy as two Fly apps in one organization. The web server reaches the API over Fly's private network, so the API is not exposed to browsers directly.
+
+These steps have not been run against a live Fly account yet. Check the `fly` CLI help for your version before you run them.
+
+### 1. Create the API app and its data volume
+
+```bash
+fly auth login
+fly apps create surchargesnap-api          # change the name if it is taken, and update fly.toml to match
+fly volumes create surchargesnap_data --size 3 --region jnb -a surchargesnap-api
+```
+
+The API stores tenant files, Parquet, and the encrypted vault on that volume. The app must run as **one machine**, because a volume attaches to a single machine and the file store has no cross-process locking. Do not scale it horizontally.
+
+### 2. Set secrets (never put these in `fly.toml`)
+
+```bash
+# Generate the encryption key once, and store it somewhere safe. Losing it means losing the encrypted data.
+KEY=$(python3 -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())")
+
+fly secrets set -a surchargesnap-api \
+  LOCAL_DATA_KEY="$KEY" \
+  TENANT_API_KEYS="<long-random-key>:<tenant-id>" \
+  DEEPSEEK_API_KEY="<key>" \
+  OPENAI_API_KEY="<key>"
+```
+
+Add `SHOPIFY_*` secrets only when the Shopify connection is ready for live use.
+
+### 3. Deploy the API
+
+Run from the repository root, so the image can include `data/samples`:
+
+```bash
+fly deploy --config apps/api/fly.toml --dockerfile apps/api/Dockerfile
+```
+
+Check `https://surchargesnap-api.fly.dev/api/v1/health`. It should return `"status": "ok"`. With `APP_ENV=production`, the other routes return 503 until `TENANT_API_KEYS` and `LOCAL_DATA_KEY` are set. That is intended.
+
+### 4. Deploy the web app
+
+Run from `apps/web`:
+
+```bash
+cd apps/web
+fly apps create surchargesnap-web
+fly deploy --config fly.toml
+```
+
+The web image reads `API_INTERNAL_URL` at build time. The default in `fly.toml` is `http://surchargesnap-api.internal:8080`, which works when both apps are in the same organization.
+
+**Known gap before the web app serves real merchants:** the browser does not send `X-Tenant-Key`, so in production the proxied `/api/v1` calls return 401 or 503. Add a server-side proxy that attaches the tenant key, and never put the key in the browser bundle. This is blocker A3 in the build plan.
+
+### 5. Things to know
+
+- **Volume size.** Start at 3 GB. Watch usage with `fly volumes list`, and extend it before it fills.
+- **Backups.** Snapshot the volume (`fly volumes snapshots list`) and keep an offline copy of `LOCAL_DATA_KEY`. Without the key, the encrypted vault cannot be read.
+- **Region.** `jnb` (Johannesburg) is the nearest Fly region to Ilorin. Change `primary_region` in both `fly.toml` files if you prefer another.
+- **Build access.** The web build downloads Google Fonts through `next/font`. The Fly builder needs internet access for that.
+
+## Security
+
+- **Production fails closed.** Without tenant keys or `LOCAL_DATA_KEY`, tenant routes return 503. Live Stripe and KMS settings also fail closed, because those clients are not built yet.
+- **Tenant isolation.** Filings, write-backs, contracts, and billing are scoped to the tenant that owns them. Charge lines and the truth store are not yet partitioned. Do not onboard a second customer until they are.
+- **Human confirmation.** Filing requires `confirmed: true`. Live carrier submission is disabled, and held claims are never filed.
+- **Encryption at rest.** The write-back log and contract PDFs are encrypted with Fernet.
+- **Secrets.** `.env`, keys, and `data/warehouse/` are excluded from git by `.gitignore`. Never commit them.
+- **CORS.** The API currently allows every origin. Restrict `allow_origins` before production traffic arrives.
+
+## Documentation
+
+- [docs/next-build-plan.md](docs/next-build-plan.md): what to fix, what blocks launch, and what to build next
+- [docs/investor-deck/](docs/investor-deck/): deck source and PDF (draft, with open placeholders)
+- `docs/step-*-status.md`: per-step build records. Counts in these files are as of each step.
+- [docs/triage/README.md](docs/triage/README.md): triage notes
+
+## License
+
+Not yet chosen. Until a license is added, all rights are reserved.

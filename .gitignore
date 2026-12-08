@@ -1,0 +1,47 @@
+# ---- Secrets: never commit ---------------------------------------------------
+.env
+.env.*
+!.env.example
+*.key
+*.pem
+
+# ---- Runtime data (tenant files, Parquet, encrypted vault). Samples stay tracked. ----
+data/warehouse/
+data/*.db
+data/*.parquet
+data/*.duckdb
+
+# ---- Python ------------------------------------------------------------------
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+*.egg-info/
+.coverage
+htmlcov/
+
+# ---- Node / Next.js ----------------------------------------------------------
+node_modules/
+.next/
+out/
+*.tsbuildinfo
+npm-debug.log*
+.pnpm-store/
+
+# ---- Build output and deploy state -------------------------------------------
+dist/
+build/
+.fly/
+
+# ---- Editor and OS -----------------------------------------------------------
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.swp
+others/*
+*.tmp
+*.tmp/
