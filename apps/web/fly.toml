@@ -7,7 +7,7 @@ primary_region = "jnb"
 
   [build.args]
     # Private address of the API app inside the same Fly organization. The web server proxies /api/v1 here.
-    API_INTERNAL_URL = "http://surchargesnap-api.internal:8080"
+    API_INTERNAL_URL = "http://surchargesnap.internal:8080"
 
 [env]
   NEXT_TELEMETRY_DISABLED = "1"

@@ -142,8 +142,8 @@ The API's `fly.toml` is at the **repo root**, not in `apps/api`. That is deliber
 
 ```bash
 fly auth login
-fly apps create surchargesnap-api          # change the name if it is taken, and update fly.toml at the repo root to match
-fly volumes create surchargesnap_data --size 3 --region jnb -a surchargesnap-api
+fly apps create surchargesnap          # change the name if it is taken, and update fly.toml at the repo root to match
+fly volumes create surchargesnap_data --size 3 --region jnb -a surchargesnap
 ```
 
 The API stores tenant files, Parquet, and the encrypted vault on that volume. The app must run as **one machine**, because a volume attaches to a single machine and the file store has no cross-process locking. Do not scale it horizontally.
@@ -154,7 +154,7 @@ The API stores tenant files, Parquet, and the encrypted vault on that volume. Th
 # Generate the encryption key once, and store it somewhere safe. Losing it means losing the encrypted data.
 KEY=$(python3 -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())")
 
-fly secrets set -a surchargesnap-api \
+fly secrets set -a surchargesnap \
   LOCAL_DATA_KEY="$KEY" \
   TENANT_API_KEYS="<long-random-key>:<tenant-id>" \
   DEEPSEEK_API_KEY="<key>" \
@@ -175,7 +175,7 @@ fly deploy
 
 Do not run `fly launch` from the repo root expecting runtime detection: it scans the repo root, which has no `Dockerfile` or `package.json`, so it stops with "Could not find a Dockerfile, nor detect a runtime or framework". With `fly.toml` at the root it now adopts that config instead, but `fly deploy` is the supported path.
 
-Check `https://surchargesnap-api.fly.dev/api/v1/health`. It should return `"status": "ok"`. With `APP_ENV=production`, the other routes return 503 until `TENANT_API_KEYS` and `LOCAL_DATA_KEY` are set. That is intended, so set the secrets in step 2 before the first deploy you intend to use.
+Check `https://surchargesnap.fly.dev/api/v1/health`. It should return `"status": "ok"`. With `APP_ENV=production`, the other routes return 503 until `TENANT_API_KEYS` and `LOCAL_DATA_KEY` are set. That is intended, so set the secrets in step 2 before the first deploy you intend to use.
 
 The image runs as uid 10001 (`app`), but Fly mounts the volume as root. `apps/api/docker-entrypoint.sh` starts as root, chowns `/app/data/warehouse`, then drops to `app` through `gosu`. Without that, the first write to the volume fails with `PermissionError`.
 
@@ -189,7 +189,7 @@ fly apps create surchargesnap-web
 fly deploy --config fly.toml
 ```
 
-The web image reads `API_INTERNAL_URL` at build time. The default in `fly.toml` is `http://surchargesnap-api.internal:8080`, which works when both apps are in the same organization.
+The web image reads `API_INTERNAL_URL` at build time. The default in `fly.toml` is `http://surchargesnap.internal:8080`, which works when both apps are in the same organization.
 
 **Known gap before the web app serves real merchants:** the browser does not send `X-Tenant-Key`, so in production the proxied `/api/v1` calls return 401 or 503. Add a server-side proxy that attaches the tenant key, and never put the key in the browser bundle. This is blocker A3 in the build plan.
 

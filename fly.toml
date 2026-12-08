@@ -6,7 +6,7 @@
 # here, both work from the repo root with no flags.
 #
 # The web app keeps its config in apps/web/fly.toml, because its build context is apps/web.
-app = "surchargesnap-api"
+app = "surchargesnap"
 primary_region = "jnb"        # Johannesburg, the closest Fly region to Ilorin. Change it if you prefer another.
 
 [build]
@@ -16,7 +16,7 @@ primary_region = "jnb"        # Johannesburg, the closest Fly region to Ilorin. 
   APP_ENV = "production"
   API_PORT = "8080"
   # Public base for the OAuth callback. Set it to this app's public URL.
-  TRUTH_REDIRECT_BASE = "https://surchargesnap-api.fly.dev/api/v1"
+  TRUTH_REDIRECT_BASE = "https://surchargesnap.fly.dev/api/v1"
   LLM_MODEL = "deepseek:deepseek-flash"
   LLM_FALLBACK_MODEL = "openai:gpt-6-luna"
 

@@ -7,7 +7,7 @@ RUN npm ci
 
 FROM node:22-bookworm-slim AS build
 WORKDIR /app
-ARG API_INTERNAL_URL=http://surchargesnap-api.internal:8080
+ARG API_INTERNAL_URL=http://surchargesnap.internal:8080
 ENV API_INTERNAL_URL=${API_INTERNAL_URL} \
     NEXT_TELEMETRY_DISABLED=1
 COPY --from=deps /app/node_modules ./node_modules
