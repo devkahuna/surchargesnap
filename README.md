@@ -26,8 +26,7 @@ surchargesnap/
 │   │   │   └── writeback/    Address write-back log (encrypted, gated)
 │   │   ├── tests/            Pytest suite
 │   │   ├── requirements.txt  Pinned dependencies used by the Docker image
-│   │   ├── Dockerfile        Production image
-│   │   └── fly.toml          Fly.io app config for the API
+│   │   └── Dockerfile        Production image (built from the repo root)
 │   └── web/                  Next.js 15 (App Router, TypeScript, Tailwind v4)
 │       ├── src/app/          Landing page and the /app audit workspace
 │       ├── Dockerfile        Production image (Next.js standalone output)
@@ -35,6 +34,8 @@ surchargesnap/
 ├── data/
 │   └── samples/              Sample carrier, FedEx, and 3PL files used for ingestion tests
 ├── docs/                     Step status reports, investor deck source, next-build plan
+├── fly.toml                  Fly.io app config for the API (build context is the repo root)
+├── .dockerignore             Keeps the API build context small
 ├── .env.example              Every environment variable, with safe defaults
 ├── Makefile                  Common developer commands
 └── README.md
@@ -131,13 +132,17 @@ The suite runs offline. It uses a temporary tenant root and a temporary dev key.
 
 The API and the web app deploy as two Fly apps in one organization. The web server reaches the API over Fly's private network, so the API is not exposed to browsers directly.
 
-These steps have not been run against a live Fly account yet. Check the `fly` CLI help for your version before you run them.
+These steps have not been run against a live Fly account. Check the `fly` CLI help for your version before you run them.
+
+The image itself has been built and smoke-tested locally: it starts, answers `/api/v1/health`, writes to a root-owned Docker volume through the API, drops to uid 10001, and renders `reports/audit-pack.pdf` (31 KB, valid PDF). What has *not* been exercised is anything Fly-specific — `fly deploy`, volumes, machines, and secrets.
+
+The API's `fly.toml` is at the **repo root**, not in `apps/api`. That is deliberate: the image copies both `apps/api` and `data/samples`, so its build context is the repo root, and `fly launch` / `fly deploy` only look for a Dockerfile at the build root. Run both commands from the repo root. The web app's config stays in `apps/web`, because its build context is that directory.
 
 ### 1. Create the API app and its data volume
 
 ```bash
 fly auth login
-fly apps create surchargesnap-api          # change the name if it is taken, and update fly.toml to match
+fly apps create surchargesnap-api          # change the name if it is taken, and update fly.toml at the repo root to match
 fly volumes create surchargesnap_data --size 3 --region jnb -a surchargesnap-api
 ```
 
@@ -160,13 +165,19 @@ Add `SHOPIFY_*` secrets only when the Shopify connection is ready for live use.
 
 ### 3. Deploy the API
 
-Run from the repository root, so the image can include `data/samples`:
+Run from the repository root, so the build context includes `data/samples`:
 
 ```bash
-fly deploy --config apps/api/fly.toml --dockerfile apps/api/Dockerfile
+fly deploy
 ```
 
-Check `https://surchargesnap-api.fly.dev/api/v1/health`. It should return `"status": "ok"`. With `APP_ENV=production`, the other routes return 503 until `TENANT_API_KEYS` and `LOCAL_DATA_KEY` are set. That is intended.
+`fly.toml` at the root supplies the app name, the region, the volume mount, and `[build].dockerfile = "apps/api/Dockerfile"`. `.dockerignore` keeps the context small — without it, `apps/api/.venv`, `apps/web/node_modules`, and `data/inbox` would be uploaded to the builder.
+
+Do not run `fly launch` from the repo root expecting runtime detection: it scans the repo root, which has no `Dockerfile` or `package.json`, so it stops with "Could not find a Dockerfile, nor detect a runtime or framework". With `fly.toml` at the root it now adopts that config instead, but `fly deploy` is the supported path.
+
+Check `https://surchargesnap-api.fly.dev/api/v1/health`. It should return `"status": "ok"`. With `APP_ENV=production`, the other routes return 503 until `TENANT_API_KEYS` and `LOCAL_DATA_KEY` are set. That is intended, so set the secrets in step 2 before the first deploy you intend to use.
+
+The image runs as uid 10001 (`app`), but Fly mounts the volume as root. `apps/api/docker-entrypoint.sh` starts as root, chowns `/app/data/warehouse`, then drops to `app` through `gosu`. Without that, the first write to the volume fails with `PermissionError`.
 
 ### 4. Deploy the web app
 
@@ -185,6 +196,7 @@ The web image reads `API_INTERNAL_URL` at build time. The default in `fly.toml` 
 ### 5. Things to know
 
 - **Volume size.** Start at 3 GB. Watch usage with `fly volumes list`, and extend it before it fills.
+- **Volume ownership.** Fly mounts volumes as root. The container entrypoint chowns the mount before dropping to `app`, so do not add a `USER` line back to the Dockerfile without replacing that mechanism.
 - **Backups.** Snapshot the volume (`fly volumes snapshots list`) and keep an offline copy of `LOCAL_DATA_KEY`. Without the key, the encrypted vault cannot be read.
 - **Region.** `jnb` (Johannesburg) is the nearest Fly region to Ilorin. Change `primary_region` in both `fly.toml` files if you prefer another.
 - **Build access.** The web build downloads Google Fonts through `next/font`. The Fly builder needs internet access for that.

@@ -6,6 +6,7 @@
 *.pem
 
 # ---- Runtime data (tenant files, Parquet, encrypted vault). Samples stay tracked. ----
+data/inbox/
 data/warehouse/
 data/*.db
 data/*.parquet

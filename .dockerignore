@@ -1,0 +1,37 @@
+# Build context for the API image is the repo root (see fly.toml [build] and
+# apps/api/Dockerfile). Keep the upload small: the image needs only apps/api and
+# data/samples. Without this file the whole repo — venv, node_modules, GTK runtime,
+# docs, and any merchant files in data/inbox — is sent to the remote builder.
+
+.git
+.github
+.vscode
+.idea
+
+# Other app
+apps/web
+
+# Python
+apps/api/.venv
+apps/api/tests
+**/__pycache__
+**/*.pyc
+apps/api/*.egg-info
+
+# Runtime data and merchant uploads (never build these into an image)
+data/warehouse
+data/inbox
+data/*.db
+data/*.parquet
+data/*.duckdb
+
+# Docs, media, and local tooling
+docs
+others
+*.md
+
+# Secrets and local config
+.env
+.env.*
+!.env.example
+Makefile

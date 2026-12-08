@@ -1,7 +1,10 @@
 # Applies only to apps/api/Dockerfile (BuildKit reads <Dockerfile>.dockerignore).
+# BuildKit prefers this file over the repo-root .dockerignore, so every file COPY'd by
+# apps/api/Dockerfile must be re-included here.
 **
 !apps/api/requirements.txt
 !apps/api/app/
+!apps/api/docker-entrypoint.sh
 !data/samples/
 **/__pycache__
 **/*.pyc

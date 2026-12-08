@@ -1,9 +1,16 @@
 # Fly.io config for the SurchargeSnap API.
-# Build from the repo root (see the header of apps/api/Dockerfile).
+#
+# It lives at the repo root on purpose: the image is built from the repo root, because
+# apps/api/Dockerfile copies both apps/api and data/samples. `fly launch` and `fly deploy`
+# only look for a Dockerfile at the build root, so with the config (and its [build] section)
+# here, both work from the repo root with no flags.
+#
+# The web app keeps its config in apps/web/fly.toml, because its build context is apps/web.
 app = "surchargesnap-api"
 primary_region = "jnb"        # Johannesburg, the closest Fly region to Ilorin. Change it if you prefer another.
 
-# Deploy from the repo root with --dockerfile apps/api/Dockerfile (see README).
+[build]
+  dockerfile = "apps/api/Dockerfile"   # relative to this file, which is the build context root
 
 [env]
   APP_ENV = "production"
